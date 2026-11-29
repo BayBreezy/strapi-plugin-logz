@@ -1,6 +1,3 @@
-# Please see the documentation for all configuration options:
-# https://docs.github.com/github/administering-a-repository/configuration-options-for-dependency-updates
-
 version: 2
 updates:
   - package-ecosystem: "npm"
@@ -11,3 +8,38 @@ updates:
       day: "sunday"
       time: "06:00"
       timezone: "America/Jamaica"
+    # One PR per group instead of one PR per package
+    groups:
+      strapi:
+        patterns:
+          - "@strapi/*"
+      dev-dependencies:
+        dependency-type: "development"
+        exclude-patterns:
+          - "@strapi/*"
+      dependencies:
+        dependency-type: "production"
+        exclude-patterns:
+          - "@strapi/*"
+    ignore:
+      # Strapi 5 requires React 18, React Router 6 and react-intl 6.
+      # Only bump these when Strapi supports the new major versions.
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-router-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-intl"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
