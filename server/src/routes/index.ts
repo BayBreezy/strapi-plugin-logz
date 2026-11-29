@@ -1,3 +1,17 @@
+import config from "../config";
+
+/**
+ * Admin routes are only available to authenticated admin users with the
+ * "Allow Logz dashboard access" permission.
+ */
+export const adminPolicies = [
+  "admin::isAuthenticatedAdmin",
+  {
+    name: "admin::hasPermissions",
+    config: { actions: [`plugin::${config.pluginName}.menu-link`] },
+  },
+];
+
 export default {
   // The admin only routes
   admin: {
@@ -6,36 +20,36 @@ export default {
       {
         method: "GET",
         path: "/download",
-        handler: "logz.download",
-        config: { auth: false },
+        handler: "logz.adminDownload",
+        config: { policies: adminPolicies },
       },
       {
         method: "GET",
         path: "/dashboard-totals",
         handler: "logz.dashboardTotals",
-        config: { auth: false },
+        config: { policies: adminPolicies },
       },
       {
         method: "GET",
         path: "/requests-over-time",
         handler: "logz.requestOverTime",
-        config: { auth: false },
+        config: { policies: adminPolicies },
       },
       {
         method: "GET",
         path: "/login-vs-register",
         handler: "logz.loginVsRegister",
-        config: { auth: false },
+        config: { policies: adminPolicies },
       },
       {
         method: "GET",
         path: "/most-accessed",
         handler: "logz.mostAccessed",
-        config: { auth: false },
+        config: { policies: adminPolicies },
       },
     ],
   },
-  // The content api routes
+  // The content api routes (permissions are managed in Users & Permissions)
   "content-api": {
     type: "content-api",
     routes: [
