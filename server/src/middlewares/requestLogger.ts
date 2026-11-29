@@ -1,16 +1,22 @@
 import config from "../config";
+import { isContentApiRequest } from "../utils/log";
 
 /**
- * Middleware used to log api requests
+ * Middleware used to log content API requests.
+ *
+ * The log is written in the background so it never delays (or breaks) the response.
  */
 const middleware = async (ctx, next) => {
+  const startedAt = performance.now();
   await next();
-  // get api prefix from the config
-  const apiPrefix = strapi.config.get("api.rest.prefix", "/api");
-  if (ctx.request.url.startsWith(apiPrefix)) {
-    // Log the request
-    await strapi.plugin(config.pluginName).service(config.pluginName).create();
-  }
+
+  const apiPrefix = strapi.config.get<string>("api.rest.prefix", "/api");
+  if (!isContentApiRequest(ctx.path ?? ctx.request?.url, apiPrefix)) return;
+
+  const duration = performance.now() - startedAt;
+  Promise.resolve()
+    .then(() => strapi.plugin(config.pluginName).service(config.pluginName).create(ctx, { duration }))
+    .catch((error) => strapi.log.error(error));
 };
 
 export default middleware;

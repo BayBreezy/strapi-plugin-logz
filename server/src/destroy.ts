@@ -1,7 +1,8 @@
 import type { Core } from "@strapi/strapi";
+import { stopRetentionSchedule } from "./utils/retention";
 
-const destroy = ({ strapi }: { strapi: Core.Strapi }) => {
-  // destroy phase
+const destroy = (_: { strapi: Core.Strapi }) => {
+  stopRetentionSchedule();
 };
 
 export default destroy;

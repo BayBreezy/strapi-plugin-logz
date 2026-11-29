@@ -1,116 +1,76 @@
-import { Params } from "@strapi/database/dist/entity-manager";
 import type { Core } from "@strapi/strapi";
-import defu from "defu";
-import { omit, replace, startCase } from "lodash";
+import { omit } from "lodash";
 import config from "../config";
+import type { LogzConfig } from "../config/types";
+import { buildLogRecord, shouldSkip, type LogContext, type LogOptions } from "../utils/log";
+import { getRetentionCutoff } from "../utils/retention";
 import { getPaginationInfo, isPagedPagination, shouldCount, transformPaginationResponse } from "./pagination";
 
-function getFetchParams(params = {}): any {
+type Params = Record<string, any>;
+
+function getFetchParams(params: Params = {}): any {
   return {
     status: "published",
     ...params,
   };
 }
-const pluginUID = `plugin::${config.pluginName}.${config.pluginName}`;
+const pluginUID = `plugin::${config.pluginName}.${config.pluginName}` as const;
 
-const isLoginRoute = (ctx: any) => {
-  return ctx.state?.route ? ctx?.state?.route?.path === "/auth/local" : false;
+/**
+ * Delete the logs created before a date, in batches so large tables are not locked for long.
+ */
+const deleteBefore = async (strapi: Core.Strapi, date: Date | string, batchSize = 1000) => {
+  const cutoff = new Date(date).toISOString();
+  const query = strapi.db.query(pluginUID as any);
+  let deleted = 0;
+  // Hard limit on the number of batches so a single run can never loop forever
+  for (let i = 0; i < 10_000; i++) {
+    const batch = await query.findMany({
+      select: ["id"],
+      where: { createdAt: { $lt: cutoff } },
+      orderBy: { id: "asc" },
+      limit: batchSize,
+    });
+    if (!batch.length) break;
+    const result = await query.deleteMany({ where: { id: { $in: batch.map((l: any) => l.id) } } });
+    deleted += result?.count ?? batch.length;
+    if (batch.length < batchSize) break;
+  }
+  return deleted;
 };
-const isRegisterRoute = (ctx: any) => {
-  return ctx.state?.route ? ctx?.state?.route?.path === "/auth/local/register" : false;
-};
+
 const service = ({ strapi }: { strapi: Core.Strapi }) => ({
   /**
-   * Create a new log
+   * Create a new log for a request.
+   *
+   * @param ctx The Koa context of the request. Defaults to the current request context.
+   * @param options Extra information about the request (e.g. its duration)
+   * @returns The created log, or `null` when the request was skipped or could not be logged
    */
-  async create() {
-    // get the current request context
-    const ctx = strapi.requestContext.get();
-    // get configuration
-    const configData: { skipList: Array<string>; skipEndpoints: Array<string> } = strapi.config.get(
-      `plugin::${config.pluginName}`
-    );
-    // check if skipList is present in config
-    // if it is, don't log the request
-    if (
-      configData.skipList &&
-      configData.skipList.includes(ctx?.state?.route?.info?.apiName || ctx?.state?.route?.info?.pluginName)
-    ) {
-      return;
-    }
-    // check if skipEndpoints is present in config
-    // if it is, don't log the request. Also check if the path has query params
-    if (configData.skipEndpoints && configData.skipEndpoints.includes(ctx.state?.route?.path)) {
-      return;
-    }
-    // get the method, url, status from the context
-    const { method, url, status } = ctx;
-    // get the user if it exists
-    const user = ctx.state?.user ? ctx.state.user.id : null;
-    // get the api name from the route info
-    const apiName = startCase(
-      replace(ctx.state?.route?.info?.apiName || ctx.state?.route?.info?.pluginName, "-", " ")
-    );
-    // set the action based on the method and api name
-    let action = apiName ? `${startCase(method)} ${apiName}` : "Unknown";
+  async create(ctx?: LogContext, options: Omit<LogOptions, "config"> = {}) {
+    // Everything read from the context is read synchronously so this can safely run
+    // after the response was sent.
+    const context = ctx ?? (strapi.requestContext.get() as unknown as LogContext | undefined);
+    if (!context) return null;
 
-    switch (method) {
-      case "GET":
-        action = `Fetch ${apiName}(s)`;
-        break;
-      case "POST":
-        action = `Created a new ${apiName}`;
-        break;
-      case "PUT":
-      case "PATCH":
-        action = `Updated a ${apiName}`;
-        break;
-      case "DELETE":
-        action = `Deleted a ${apiName}`;
-        break;
+    const configData = strapi.config.get<Partial<LogzConfig>>(`plugin::${config.pluginName}`, {});
+    if (shouldSkip(context.state?.route, configData)) return null;
 
-      default:
-        action = `Unknown action on ${apiName}`;
-        break;
-    }
-    // Check if we are dealing with the sign up or login routes
-    if (isLoginRoute(ctx)) {
-      action = "Logged in";
-    } else if (isRegisterRoute(ctx)) {
-      action = "Account created";
-    }
-    // check if the route has params
-    // if not, it's a find all request. We do not want to store the data in the log as it could get really large
-    const hasParams = ctx?.state?.route?.path ? ctx.state.route.path.includes(":") : false;
-
-    // set the data based on if a get request was made
-    let data =
-      method.toLowerCase() == "get" && !hasParams
-        ? {
-            // @ts-expect-error
-            data: `${ctx.response?.body?.data?.length || 0} record(s) fetched`,
-            query: ctx.request?.query,
-          }
-        : omit(ctx.response?.body as any, ["jwt", "refreshToken", "token"]);
-
-    // If the status is bad(400 and up), we want to log the error message
-    if (status >= 400) {
-      data = ctx.response.body;
+    let record: ReturnType<typeof buildLogRecord>;
+    try {
+      record = buildLogRecord(context, { ...options, config: configData });
+    } catch (error) {
+      strapi.log.error(`[logz] Could not build log for ${context.method} ${context.url}`);
+      strapi.log.error(error);
+      return null;
     }
 
     try {
-      await strapi.db.query(`plugin::${config.pluginName}.${config.pluginName}`).create({
-        data: {
-          method,
-          url,
-          statusCode: status,
-          user,
-          data,
-          action,
-        },
-      });
+      return await strapi.db.query(pluginUID as any).create({ data: record });
     } catch (error) {
+      strapi.log.error(`[logz] Could not save log for ${context.method} ${context.url}`);
       strapi.log.error(error);
+      return null;
     }
   },
   /**
@@ -145,19 +105,59 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => ({
     };
   },
   /**
-   * Find one logz by the id
+   * Find one logz by the id or documentId
    */
-  async findOne(id: string, query: Params = {}) {
-    return await strapi.db.query(pluginUID).findOne({
-      ...defu({ where: { $or: [{ id }, { documentId: id }] } }, omit(getFetchParams(query), ["where"])),
-    });
+  async findOne(id: string | number, query: Params = {}) {
+    // Only selection params (fields, populate, ...) apply to a single entry
+    const params = omit(getFetchParams(query), [
+      "filters",
+      "where",
+      "sort",
+      "orderBy",
+      "pagination",
+      "page",
+      "pageSize",
+      "start",
+      "limit",
+    ]);
+    const documents = strapi.documents(pluginUID as any);
+    // Numeric ids are looked up by `id` first. Comparing a non numeric documentId against the
+    // integer `id` column fails on some databases (e.g. Postgres), so it is never done.
+    if (/^\d+$/.test(String(id))) {
+      const byId = await documents.findFirst({ ...params, filters: { id: Number(id) } } as any);
+      if (byId) return byId;
+    }
+    return await documents.findOne({ ...params, documentId: String(id) } as any);
+  },
+  /**
+   * Delete the logs created before a date, in batches so large tables are not locked for long.
+   *
+   * @returns The number of deleted logs
+   */
+  deleteBefore: (date: Date | string, batchSize = 1000) => deleteBefore(strapi, date, batchSize),
+  /**
+   * Delete the logs older than the `retentionDays` configuration.
+   * Does nothing when `retentionDays` is not set.
+   *
+   * @returns The number of deleted logs
+   */
+  async applyRetention() {
+    const configData = strapi.config.get<Partial<LogzConfig>>(`plugin::${config.pluginName}`, {});
+    const cutoff = getRetentionCutoff(configData.retentionDays);
+    if (!cutoff) return 0;
+    const deleted = await deleteBefore(strapi, cutoff);
+    if (deleted > 0) {
+      strapi.log.info(`[logz] Deleted ${deleted} log(s) older than ${configData.retentionDays} day(s)`);
+    }
+    return deleted;
   },
   /**
    * Count the number of logs
+   *
+   * @param query Query params, e.g. `{ where: { method: "GET" } }`
    */
-  async count(query: Params["where"] = {}) {
-    const fetchParams = getFetchParams(query);
-    return await strapi.db.query(pluginUID).count(query);
+  async count(query: Params = {}) {
+    return await strapi.db.query(pluginUID as any).count(query);
   },
 });
 

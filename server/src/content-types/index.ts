@@ -44,6 +44,26 @@ export default {
           configurable: false,
           type: "json",
         },
+        duration: {
+          configurable: false,
+          type: "integer",
+        },
+        ip: {
+          configurable: false,
+          type: "string",
+        },
+        userAgent: {
+          configurable: false,
+          type: "text",
+        },
+        apiToken: {
+          configurable: false,
+          type: "string",
+        },
+        requestBody: {
+          configurable: false,
+          type: "json",
+        },
       },
     },
   },
