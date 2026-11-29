@@ -110,7 +110,7 @@ build
 lib-cov
 lcov.info
 pids
-logs
+/logs
 results
 node_modules
 .node_history
@@ -138,7 +138,7 @@ yarn-error.log
 coverage
 
 # Logs
-logs
+/logs
 *.log
 npm-debug.log*
 yarn-debug.log*
