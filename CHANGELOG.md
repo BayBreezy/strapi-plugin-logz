@@ -1,5 +1,47 @@
 # Changelog
 
+## v0.1.0
+
+[compare changes](https://github.com/BayBreezy/strapi-plugin-logz/compare/v0.0.10...v0.1.0)
+
+### 🚀 Enhancements
+
+- **server:** Richer request logs, data retention and safer logging ([adaccf4](https://github.com/BayBreezy/strapi-plugin-logz/commit/adaccf4))
+- **server:** ⚠️  Streamed CSV export, admin logs API and dashboard fixes ([fab6044](https://github.com/BayBreezy/strapi-plugin-logz/commit/fab6044))
+- **admin:** Add a searchable logs page and fix the dashboard ([512cf80](https://github.com/BayBreezy/strapi-plugin-logz/commit/512cf80))
+
+### 🩹 Fixes
+
+- **security:** ⚠️  Require an authenticated admin on the dashboard routes ([691d8fc](https://github.com/BayBreezy/strapi-plugin-logz/commit/691d8fc))
+
+### 📖 Documentation
+
+- Document the configuration, permissions, logged data and REST API ([219df53](https://github.com/BayBreezy/strapi-plugin-logz/commit/219df53))
+
+### 🏡 Chore
+
+- **release:** V0.0.10 ([e609d60](https://github.com/BayBreezy/strapi-plugin-logz/commit/e609d60))
+- Bump deps ([4372665](https://github.com/BayBreezy/strapi-plugin-logz/commit/4372665))
+- Bump deps ([f14822e](https://github.com/BayBreezy/strapi-plugin-logz/commit/f14822e))
+- Only ignore the root logs folder ([e567eda](https://github.com/BayBreezy/strapi-plugin-logz/commit/e567eda))
+
+### ✅ Tests
+
+- Add unit tests for the server and admin code ([173d4e9](https://github.com/BayBreezy/strapi-plugin-logz/commit/173d4e9))
+
+### 🤖 CI
+
+- Run checks on pull requests and group dependabot updates ([6771a7a](https://github.com/BayBreezy/strapi-plugin-logz/commit/6771a7a))
+
+#### ⚠️ Breaking Changes
+
+- **server:** ⚠️  Streamed CSV export, admin logs API and dashboard fixes ([fab6044](https://github.com/BayBreezy/strapi-plugin-logz/commit/fab6044))
+- **security:** ⚠️  Require an authenticated admin on the dashboard routes ([691d8fc](https://github.com/BayBreezy/strapi-plugin-logz/commit/691d8fc))
+
+### ❤️ Contributors
+
+- Behon Baker ([@BayBreezy](https://github.com/BayBreezy))
+
 ## v0.0.10
 
 [compare changes](https://github.com/BayBreezy/strapi-plugin-logz/compare/v0.0.9...v0.0.10)
