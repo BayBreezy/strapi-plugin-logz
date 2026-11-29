@@ -47,6 +47,18 @@ export default {
         handler: "logz.mostAccessed",
         config: { policies: adminPolicies },
       },
+      {
+        method: "GET",
+        path: "/logs",
+        handler: "logz.adminFindLogs",
+        config: { policies: adminPolicies },
+      },
+      {
+        method: "GET",
+        path: "/logs/:id",
+        handler: "logz.adminFindLog",
+        config: { policies: adminPolicies },
+      },
     ],
   },
   // The content api routes (permissions are managed in Users & Permissions)
