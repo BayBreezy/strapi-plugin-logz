@@ -1,13 +1,14 @@
-import { SingleSelect, SingleSelectOption } from "@strapi/design-system";
-import { useEffect, useState } from "react";
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { useState } from "react";
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip, type PieLabelRenderProps } from "recharts";
 import { useTheme } from "styled-components";
+import { useChartData } from "../../hooks/useChartData";
 import { useTr } from "../../hooks/useTr";
-import { mostAccessed } from "../../services";
-import type { RequestsOverTime } from "../../types";
+import { useLogzApi } from "../../services";
+import type { FilterBy, RequestsOverTime } from "../../types";
 import { formatNumber } from "../../utils/helpers";
+import { ChartCard } from "./ChartCard";
 import ChartHeader from "./ChartHeader";
-import { ChartCard } from "./RequestsOverTime";
+import PeriodSelect from "./PeriodSelect";
 import { getTooltipContentStyle, getTooltipItemStyle, getTooltipLabelStyle } from "./styles";
 
 const colors = [
@@ -23,65 +24,66 @@ const colors = [
   "#6366f1",
 ];
 
+const RADIAN = Math.PI / 180;
+
+/** Percentage label drawn inside each slice */
+const renderLabel = ({
+  cx,
+  cy,
+  midAngle = 0,
+  innerRadius,
+  outerRadius,
+  percent = 0,
+}: PieLabelRenderProps) => {
+  // Hide the label on slices too small to fit it
+  if (percent < 0.04) return null;
+  const centerX = Number(cx);
+  const inner = Number(innerRadius);
+  const radius = inner + (Number(outerRadius) - inner) * 0.5;
+  const x = centerX + radius * Math.cos(-midAngle * RADIAN);
+  const y = Number(cy) + radius * Math.sin(-midAngle * RADIAN);
+
+  return (
+    <text x={x} y={y} fill="white" textAnchor={x > centerX ? "start" : "end"} dominantBaseline="central">
+      {`${(percent * 100).toFixed(0)}%`}
+    </text>
+  );
+};
+
 const MostAccessed = () => {
   const translate = useTr();
   const theme = useTheme();
-  const [filterBy, setFilterBy] = useState("week");
-  const [apiRequestsOverTime, setApiRequestsOverTime] = useState<RequestsOverTime[]>([]);
-  useEffect(() => {
-    mostAccessed(filterBy).then((data) => {
-      setApiRequestsOverTime(data);
-    });
-  }, [filterBy]);
+  const api = useLogzApi();
+  const [filterBy, setFilterBy] = useState<FilterBy>("week");
+  const { data, error } = useChartData<RequestsOverTime>(api.mostAccessed, filterBy);
+
   return (
     <ChartCard>
       <ChartHeader
         title={translate("chart.mostAccessed.title")}
         description={translate("chart.mostAccessed.description", {
-          period: filterBy == "week" ? "7 days" : "7 months",
+          period: translate(filterBy === "week" ? "chart.period.week" : "chart.period.month"),
         })}
-        SelectComponent={() => (
-          <SingleSelect value={filterBy} onChange={(e: string) => setFilterBy(e)}>
-            <SingleSelectOption value="week">{translate("week")}</SingleSelectOption>
-            <SingleSelectOption value="month">{translate("month")}</SingleSelectOption>
-          </SingleSelect>
-        )}
+        action={<PeriodSelect value={filterBy} onChange={setFilterBy} />}
       />
+      {error && <p className="error">{translate("error.load")}</p>}
       <ResponsiveContainer minHeight="300px">
         <PieChart>
           <Pie
             stroke="rgba(255, 255, 255, 0.2)"
-            data={apiRequestsOverTime}
+            data={data}
             dataKey="total"
             nameKey="name"
             labelLine={false}
-            label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, index }) => {
-              const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
-              const RADIAN = Math.PI / 180;
-              const x = cx + radius * Math.cos(-midAngle * RADIAN);
-              const y = cy + radius * Math.sin(-midAngle * RADIAN);
-
-              return (
-                <text
-                  x={x}
-                  y={y}
-                  fill="white"
-                  textAnchor={x > cx ? "start" : "end"}
-                  dominantBaseline="central"
-                >
-                  {`${(percent * 100).toFixed(0)}%`}
-                </text>
-              );
-            }}
+            label={renderLabel}
           >
-            {apiRequestsOverTime.map((entry, index) => (
-              <Cell key={`cell-${index}`} fill={colors[index]} />
+            {data.map((entry, index) => (
+              <Cell key={`cell-${entry.name}`} fill={colors[index % colors.length]} />
             ))}
           </Pie>
           <Tooltip
             separator=" "
-            cursor={getTooltipItemStyle(theme)}
-            formatter={(v: number, name: string) => [formatNumber(v), name]}
+            formatter={(value, name) => [formatNumber(Number(value)), name]}
             itemStyle={getTooltipItemStyle(theme)}
             contentStyle={getTooltipContentStyle(theme)}
             labelStyle={getTooltipLabelStyle(theme)}

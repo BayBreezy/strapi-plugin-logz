@@ -1,7 +1,5 @@
-import { Icon } from "@iconify/react";
+import { PresentationChart } from "@strapi/icons";
 
-const PluginIcon = () => (
-  <Icon icon="fluent:arrow-trending-lines-24-filled" style={{ width: "2rem", height: "2rem" }} />
-);
+const PluginIcon = () => <PresentationChart />;
 
 export { PluginIcon };

@@ -1,10 +1,10 @@
-import { Icon } from "@iconify/react";
 import { Grid } from "@strapi/design-system";
+import { Key, Server, User, WarningCircle } from "@strapi/icons";
 import { useEffect, useState } from "react";
 import { styled } from "styled-components";
 import { useTr } from "../hooks/useTr";
-import { getDashboardTotals } from "../services";
-import { DashboardStat } from "../types";
+import { useLogzApi } from "../services";
+import type { DashboardStat, DashboardTotal } from "../types";
 import { formatNumber } from "../utils/helpers";
 
 const StatCard = styled.div`
@@ -18,6 +18,7 @@ const StatCard = styled.div`
   .title {
     font-size: 36px;
     font-weight: bold;
+    color: ${({ theme }) => theme.colors.neutral800};
   }
 
   .description {
@@ -36,52 +37,62 @@ const StatCard = styled.div`
     width: 52px;
     border-radius: 8px;
     border: 1px solid ${({ theme }) => theme.colors.neutral150};
+    color: ${({ theme }) => theme.colors.neutral700};
     svg {
-      font-size: 28px;
-      color: ${({ theme }) => theme.colors.neutral700};
+      width: 24px;
+      height: 24px;
+      fill: currentColor;
     }
   }
 `;
 
 const CardStats = () => {
   const translate = useTr();
-  const [dashboardStats, setDashboardStats] = useState<DashboardStat[]>([]);
+  const api = useLogzApi();
+  const [totals, setTotals] = useState<DashboardTotal | null>(null);
+
   useEffect(() => {
-    getDashboardTotals().then((data) => {
-      setDashboardStats(() => [
-        {
-          value: data.totalRequests,
-          description: translate("stats.totalApiCalls"),
-          icon: "solar:plug-circle-line-duotone",
-        },
-        {
-          value: data.totalLoginRequests,
-          description: translate("stats.totalLoginRequests"),
-          icon: "solar:login-3-line-duotone",
-        },
-        {
-          value: data.totalRegisterRequests,
-          description: translate("stats.totalRegisterRequests"),
-          icon: "solar:user-id-line-duotone",
-        },
-        {
-          value: data.totalErrorRequests,
-          description: translate("stats.totalErrorRequests"),
-          icon: "solar:close-circle-line-duotone",
-        },
-      ]);
-    });
-  }, []);
+    let active = true;
+    api
+      .getDashboardTotals()
+      .then((data) => {
+        if (active) setTotals(data);
+      })
+      .catch(() => {
+        // The charts display their own errors, the cards simply stay empty
+      });
+    return () => {
+      active = false;
+    };
+  }, [api]);
+
+  if (!totals) return null;
+
+  const stats: DashboardStat[] = [
+    { value: totals.totalRequests, description: translate("stats.totalApiCalls"), icon: Server },
+    { value: totals.totalLoginRequests, description: translate("stats.totalLoginRequests"), icon: Key },
+    {
+      value: totals.totalRegisterRequests,
+      description: translate("stats.totalRegisterRequests"),
+      icon: User,
+    },
+    {
+      value: totals.totalErrorRequests,
+      description: translate("stats.totalErrorRequests"),
+      icon: WarningCircle,
+    },
+  ];
+
   return (
     <Grid.Root gap={5}>
-      {dashboardStats.map((d, idx) => (
-        <Grid.Item key={idx} xs={12} m={6} col={3}>
+      {stats.map(({ value, description, icon: Icon }) => (
+        <Grid.Item key={description} xs={12} m={6} col={3}>
           <StatCard>
-            <div className="icon">
-              <Icon icon={d.icon} />
+            <div className="icon" aria-hidden>
+              <Icon />
             </div>
-            <p className="description">{d.description}</p>
-            <h3 className="title">{formatNumber(d.value)}</h3>
+            <p className="description">{description}</p>
+            <h3 className="title">{formatNumber(value)}</h3>
           </StatCard>
         </Grid.Item>
       ))}

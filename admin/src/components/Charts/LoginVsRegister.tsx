@@ -1,12 +1,14 @@
-import { SingleSelect, SingleSelectOption } from "@strapi/design-system";
-import { useEffect, useState } from "react";
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
+import { useState } from "react";
+import { Bar, BarChart, Legend, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { useTheme } from "styled-components";
+import { useChartData } from "../../hooks/useChartData";
 import { useTr } from "../../hooks/useTr";
-import { loginVsRegister } from "../../services";
-import type { LoginVsRegister } from "../../types";
+import { useLogzApi } from "../../services";
+import type { FilterBy, LoginVsRegister as LoginVsRegisterData } from "../../types";
+import { formatNumber } from "../../utils/helpers";
+import { ChartCard } from "./ChartCard";
 import ChartHeader from "./ChartHeader";
-import { ChartCard } from "./RequestsOverTime";
+import PeriodSelect from "./PeriodSelect";
 import {
   getAxisTickStyle,
   getTooltipContentStyle,
@@ -17,36 +19,32 @@ import {
 const LoginVsRegister = () => {
   const translate = useTr();
   const theme = useTheme();
-  const [filterBy, setFilterBy] = useState("week");
-  const [apiRequestsOverTime, setApiRequestsOverTime] = useState<LoginVsRegister[]>([]);
-  useEffect(() => {
-    loginVsRegister(filterBy).then((data) => {
-      setApiRequestsOverTime(data.reverse());
-    });
-  }, [filterBy]);
+  const api = useLogzApi();
+  const [filterBy, setFilterBy] = useState<FilterBy>("week");
+  const { data, error } = useChartData<LoginVsRegisterData>(api.loginVsRegister, filterBy);
+  // The API returns the most recent period first
+  const chartData = [...data].reverse();
+
   return (
     <ChartCard>
       <ChartHeader
         title={translate("chart.loginVsRegister.title")}
         description={translate("chart.loginVsRegister.description", {
-          period: filterBy == "week" ? "7 days" : "7 months",
+          period: translate(filterBy === "week" ? "chart.period.week" : "chart.period.month"),
         })}
-        SelectComponent={() => (
-          <SingleSelect value={filterBy} onChange={(e: string) => setFilterBy(e)}>
-            <SingleSelectOption value="week">{translate("week")}</SingleSelectOption>
-            <SingleSelectOption value="month">{translate("month")}</SingleSelectOption>
-          </SingleSelect>
-        )}
+        action={<PeriodSelect value={filterBy} onChange={setFilterBy} />}
       />
+      {error && <p className="error">{translate("error.load")}</p>}
       <ResponsiveContainer minHeight="300px">
-        <BarChart data={apiRequestsOverTime}>
-          <Bar radius={[4, 4, 0, 0]} dataKey="login" fill="#0ea5e9" />
-          <Bar radius={[4, 4, 0, 0]} dataKey="register" fill="#eab308" />
-          <XAxis tick={getAxisTickStyle(theme)} stroke={theme.colors.neutral300} name="Day" dataKey="name" />
+        <BarChart data={chartData}>
+          <Bar radius={[4, 4, 0, 0]} dataKey="login" name={translate("chart.login")} fill="#0ea5e9" />
+          <Bar radius={[4, 4, 0, 0]} dataKey="register" name={translate("chart.register")} fill="#eab308" />
+          <XAxis tick={getAxisTickStyle(theme)} stroke={theme.colors.neutral300} dataKey="name" />
+          <Legend wrapperStyle={{ fontSize: "13px", color: theme.colors.neutral600 }} />
           <Tooltip
             cursor={{ fill: "rgba(109, 109, 109, 0.1)" }}
             separator=" "
-            formatter={(value: number) => [value, "Total Requests"]}
+            formatter={(value, name) => [formatNumber(Number(value)), name]}
             itemStyle={getTooltipItemStyle(theme)}
             contentStyle={getTooltipContentStyle(theme)}
             labelStyle={getTooltipLabelStyle(theme)}

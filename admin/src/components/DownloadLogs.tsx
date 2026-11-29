@@ -4,50 +4,70 @@ import { useNotification } from "@strapi/strapi/admin";
 import dayjs from "dayjs";
 import { useState } from "react";
 import { useTr } from "../hooks/useTr";
-import { downloadLogs } from "../services";
+import { useLogzApi } from "../services";
 
 const DownloadLogs = () => {
   const translate = useTr();
+  const api = useLogzApi();
   const { toggleNotification } = useNotification();
   const [showModal, setShowModal] = useState(false);
-  const [startDate, setStartDate] = useState(dayjs().toDate());
-  const [endDate, setEndDate] = useState(dayjs().add(1, "month").toDate());
+  const [loading, setLoading] = useState(false);
+  // Default to the last month of logs
+  const [startDate, setStartDate] = useState<Date | undefined>(dayjs().subtract(1, "month").toDate());
+  const [endDate, setEndDate] = useState<Date | undefined>(dayjs().toDate());
+  const invalidRange = !!startDate && !!endDate && dayjs(startDate).isAfter(endDate, "day");
 
   const handleDownload = async () => {
+    setLoading(true);
     try {
-      await downloadLogs({ start: startDate, end: endDate });
+      await api.downloadLogs({ start: startDate, end: endDate });
       toggleNotification({
         type: "success",
         title: translate("success"),
         message: translate("success.download"),
       });
+      setShowModal(false);
     } catch (error) {
       toggleNotification({
         type: "danger",
         title: translate("error"),
         message: translate("error.download"),
       });
+    } finally {
+      setLoading(false);
     }
   };
+
   return (
     <>
-      <Dialog.Root open={showModal} onOpenChange={() => setShowModal((s) => !s)}>
+      <Dialog.Root open={showModal} onOpenChange={setShowModal}>
         <Dialog.Content>
-          <Dialog.Header>Confirmation</Dialog.Header>
+          <Dialog.Header>{translate("download.title")}</Dialog.Header>
           <Dialog.Body style={{ alignItems: "normal" }}>
             <Typography tag="p" variant="delta" style={{ marginBottom: "12px" }}>
-              Please select the date range for the download
+              {translate("download.description")}
             </Typography>
             <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
               <Field.Root hint={translate("startDate.hint")}>
                 <Field.Label>{translate("startDate.label")}</Field.Label>
-                <DatePicker value={startDate} onChange={(date: Date) => setStartDate(date)} />
+                <DatePicker
+                  value={startDate}
+                  onChange={(date?: Date) => setStartDate(date)}
+                  onClear={() => setStartDate(undefined)}
+                />
                 <Field.Error />
                 <Field.Hint />
               </Field.Root>
-              <Field.Root hint={translate("endDate.hint")}>
+              <Field.Root
+                hint={translate("endDate.hint")}
+                error={invalidRange ? translate("error.invalidRange") : undefined}
+              >
                 <Field.Label>{translate("endDate.label")}</Field.Label>
-                <DatePicker value={endDate} onChange={(date: Date) => setEndDate(date)} />
+                <DatePicker
+                  value={endDate}
+                  onChange={(date?: Date) => setEndDate(date)}
+                  onClear={() => setEndDate(undefined)}
+                />
                 <Field.Error />
                 <Field.Hint />
               </Field.Root>
@@ -59,11 +79,15 @@ const DownloadLogs = () => {
                 {translate("cancel")}
               </Button>
             </Dialog.Cancel>
-            <Dialog.Action>
-              <Button onClick={handleDownload} startIcon={<Download />} fullWidth>
-                {translate("download")}
-              </Button>
-            </Dialog.Action>
+            <Button
+              onClick={handleDownload}
+              startIcon={<Download />}
+              loading={loading}
+              disabled={invalidRange}
+              fullWidth
+            >
+              {translate("download")}
+            </Button>
           </Dialog.Footer>
         </Dialog.Content>
       </Dialog.Root>
