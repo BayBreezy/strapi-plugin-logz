@@ -7,12 +7,12 @@
 ### 🚀 Enhancements
 
 - **server:** Richer request logs, data retention and safer logging ([adaccf4](https://github.com/BayBreezy/strapi-plugin-logz/commit/adaccf4))
-- **server:** ⚠️  Streamed CSV export, admin logs API and dashboard fixes ([fab6044](https://github.com/BayBreezy/strapi-plugin-logz/commit/fab6044))
+- **server:** ⚠️ Streamed CSV export, admin logs API and dashboard fixes ([fab6044](https://github.com/BayBreezy/strapi-plugin-logz/commit/fab6044))
 - **admin:** Add a searchable logs page and fix the dashboard ([512cf80](https://github.com/BayBreezy/strapi-plugin-logz/commit/512cf80))
 
 ### 🩹 Fixes
 
-- **security:** ⚠️  Require an authenticated admin on the dashboard routes ([691d8fc](https://github.com/BayBreezy/strapi-plugin-logz/commit/691d8fc))
+- **security:** ⚠️ Require an authenticated admin on the dashboard routes ([691d8fc](https://github.com/BayBreezy/strapi-plugin-logz/commit/691d8fc))
 
 ### 📖 Documentation
 
@@ -35,8 +35,8 @@
 
 #### ⚠️ Breaking Changes
 
-- **server:** ⚠️  Streamed CSV export, admin logs API and dashboard fixes ([fab6044](https://github.com/BayBreezy/strapi-plugin-logz/commit/fab6044))
-- **security:** ⚠️  Require an authenticated admin on the dashboard routes ([691d8fc](https://github.com/BayBreezy/strapi-plugin-logz/commit/691d8fc))
+- **server:** ⚠️ Streamed CSV export, admin logs API and dashboard fixes ([fab6044](https://github.com/BayBreezy/strapi-plugin-logz/commit/fab6044))
+- **security:** ⚠️ Require an authenticated admin on the dashboard routes ([691d8fc](https://github.com/BayBreezy/strapi-plugin-logz/commit/691d8fc))
 
 ### ❤️ Contributors
 

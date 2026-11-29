@@ -77,6 +77,7 @@
     "@types/react-dom": "^18.3.7",
     "changelogen": "^0.6.2",
     "husky": "^9.1.7",
+    "lint-staged": "^17.6.3",
     "prettier": "^3.10.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -102,5 +103,8 @@
     "name": "logz",
     "displayName": "Logz",
     "description": "Automatically capture and record the API calls made to your Strapi application"
+  },
+  "lint-staged": {
+    "*": "prettier --write --ignore-unknown"
   }
 }
